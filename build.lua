@@ -10,7 +10,7 @@ local build = require("lde-build")
 local bit = require("bit")
 
 -- Bump when the recipe changes in a way the cache key cannot see.
-local RECIPE_VERSION = 1
+local RECIPE_VERSION = 2
 
 local STB_IMAGE_COMMIT = "013ac3beddff3dbffafd5177e7972067cd2b5083" -- v2.30
 local STB_IMAGE_WRITE_COMMIT = "1ee679ca2ef753a528db5ba6801e1067b40481b8" -- v1.16
@@ -95,49 +95,54 @@ local cacheKey = table.concat({
 	hash(shim),
 }, "-")
 
-local cachedLibrary = string.format("%s/%s-%s-%s", CACHE_DIR, CACHE_NAME, cacheKey, libraryName)
+local cachedObject = string.format("%s/%s-%s-obj-stb.o", CACHE_DIR, CACHE_NAME, cacheKey)
+local cacheHit = build:exists(cachedObject)
 
-if build:exists(cachedLibrary) then
-	build:copy(cachedLibrary, libraryName)
-	return
+-- The compiled object is cached rather than the linked library, so a cache hit
+-- still links through build:cc and writes the static-link sidecar beside the
+-- library.
+if cacheHit then
+	build:copy(cachedObject, "native/stb.o")
 end
 
-for _, entry in ipairs(VENDORED) do
-	fetch(entry)
+if not cacheHit then
+	for _, entry in ipairs(VENDORED) do
+		fetch(entry)
+	end
+
+	-- The headers are only read at build time, so they stay in the cache directory
+	-- instead of being copied next to the module.
+	local includes = { "-I" .. CACHE_DIR }
+
+	-- Both headers are compiled with the file handling of stb taken out: the package
+	-- reads a file itself and hands stb memory, so its stdio entry points would be
+	-- dead weight, and with the version script the linker drops whatever else nothing
+	-- reaches.
+	local args = {
+		"-c",
+		"-O2",
+		"-ffunction-sections",
+		"-fdata-sections",
+		"-DSTBI_NO_STDIO",
+		"-DSTBI_WRITE_NO_STDIO",
+	}
+
+	-- Position independent code is only meaningful where the loader needs it, and the
+	-- MSVC target rejects the option outright.
+	if not isWindows then
+		args[#args + 1] = "-fPIC"
+	end
+
+	for _, include in ipairs(includes) do
+		args[#args + 1] = include
+	end
+
+	args[#args + 1] = "native/stb.c"
+	args[#args + 1] = "-o"
+	args[#args + 1] = "native/stb.o"
+
+	build:cc(args)
 end
-
--- The headers are only read at build time, so they stay in the cache directory
--- instead of being copied next to the module.
-local includes = { "-I" .. CACHE_DIR }
-
--- Both headers are compiled with the file handling of stb taken out: the package
--- reads a file itself and hands stb memory, so its stdio entry points would be
--- dead weight, and with the version script the linker drops whatever else nothing
--- reaches.
-local args = {
-	"-c",
-	"-O2",
-	"-ffunction-sections",
-	"-fdata-sections",
-	"-DSTBI_NO_STDIO",
-	"-DSTBI_WRITE_NO_STDIO",
-}
-
--- Position independent code is only meaningful where the loader needs it, and the
--- MSVC target rejects the option outright.
-if not isWindows then
-	args[#args + 1] = "-fPIC"
-end
-
-for _, include in ipairs(includes) do
-	args[#args + 1] = include
-end
-
-args[#args + 1] = "native/stb.c"
-args[#args + 1] = "-o"
-args[#args + 1] = "native/stb.o"
-
-build:cc(args)
 
 -- Only these symbols are called from Lua. Hiding the rest lets the linker drop
 -- every stb function that nothing reaches.
@@ -190,14 +195,16 @@ end
 
 build:cc(linkArgs)
 
+if not build:exists(libraryName) then
+	error("stb_image did not link into " .. libraryName)
+end
+
+if not cacheHit then
+	build:copy("native/stb.o", cachedObject)
+end
+
 build:delete("native/stb.o")
 build:delete("exports.map")
 if isMsvc then
 	build:delete("exports.def")
 end
-
-if not build:exists(libraryName) then
-	error("stb_image did not link into " .. libraryName)
-end
-
-build:copy(libraryName, cachedLibrary)
