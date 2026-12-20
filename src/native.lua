@@ -27,6 +27,24 @@ local here = directory(debug.getinfo(1, "S").source)
 local libraryName = jit.os == "Windows" and "stb.dll" or "stb.so"
 local libraryPath = here .. libraryName
 
+--- The built library: beside this file in a project, or in the `.lde-native`
+--- directory a compiled executable extracts it into. A bundled chunk has no
+--- directory of its own (`@image.native`), so what it was loaded from is not
+--- where the library is; the cpath is.
+---@return string
+local function findLibrary()
+	-- LuaJIT is 5.1, but it carries the 5.2 searchpath helper.
+	local searchpath = package.searchpath
+	if searchpath then
+		local found = searchpath("image/stb", package.cpath)
+		if found then
+			return found
+		end
+	end
+
+	return libraryPath
+end
+
 ffi.cdef([[
 	const char *image_reason(void);
 
@@ -62,7 +80,7 @@ ffi.cdef([[
 	void image_stream_close(void *stream);
 ]])
 
-local lib = ffi.load(libraryPath)
+local lib = ffi.load(findLibrary())
 
 ---@alias image.native.Handle ffi.cdata*
 

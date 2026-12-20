@@ -15,7 +15,10 @@ local RECIPE_VERSION = 2
 local STB_IMAGE_COMMIT = "013ac3beddff3dbffafd5177e7972067cd2b5083" -- v2.30
 local STB_IMAGE_WRITE_COMMIT = "1ee679ca2ef753a528db5ba6801e1067b40481b8" -- v1.16
 
-local CACHE_DIR = "../image-native"
+-- A directory lde keeps across rebuilds and never bundles. An lde without it gets a dot directory
+-- beside the target, which a bundle also skips: a cache in a directory of its own name is a module
+-- directory, and every library cached in it, for every target, ships with the app.
+local CACHE_DIR = build.cacheDir or "../.image-native"
 local CACHE_NAME = "image"
 
 local isWindows = jit.os == "Windows"
