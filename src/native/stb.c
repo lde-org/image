@@ -15,6 +15,24 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* stb only looks for vectors on x86. It has NEON loops that wait to be asked for, and
+ * its SSE2 ones build for the web with the headers Emscripten has for that. The compiler
+ * finds its own headers of the same names first, which are for x86 alone, so they are
+ * marked as included. */
+#if defined(__wasm_simd128__)
+#ifndef __SSE2__
+#define __SSE__ 1
+#define __SSE2__ 1
+#endif
+#include <compat/xmmintrin.h>
+#define __XMMINTRIN_H
+#include <compat/emmintrin.h>
+#define __EMMINTRIN_H
+#define STBI__X64_TARGET
+#elif defined(__aarch64__)
+#define STBI_NEON
+#endif
+
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image.h"

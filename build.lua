@@ -10,7 +10,7 @@ local build = require("lde-build")
 local bit = require("bit")
 
 -- Bump when the recipe changes in a way the cache key cannot see.
-local RECIPE_VERSION = 2
+local RECIPE_VERSION = 3
 
 local STB_IMAGE_COMMIT = "013ac3beddff3dbffafd5177e7972067cd2b5083" -- v2.30
 local STB_IMAGE_WRITE_COMMIT = "1ee679ca2ef753a528db5ba6801e1067b40481b8" -- v1.16
@@ -135,6 +135,12 @@ if not cacheHit then
 	-- MSVC target rejects the option outright.
 	if not isWindows then
 		args[#args + 1] = "-fPIC"
+	end
+
+	-- For the JPEG decoder's loops, and the compiler puts the encoder's in vectors too. The pixels
+	-- and the bytes stay the same.
+	if build.target:find("wasm32", 1, true) then
+		args[#args + 1] = "-msimd128"
 	end
 
 	for _, include in ipairs(includes) do
