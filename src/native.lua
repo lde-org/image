@@ -73,7 +73,7 @@ ffi.cdef([[
 
 	int image_encode(const unsigned char *pixels, const image_encode_options *options, unsigned char **out, unsigned long long *size);
 	void image_bytes_free(unsigned char *bytes);
-	void image_square(const unsigned char *from, int width, int channels, int side, int target, unsigned char *into);
+	int image_square(const unsigned char *from, int width, int channels, int side, int target, unsigned char *into);
 
 	void *image_stream_open(const unsigned char *data, size_t size);
 	int image_stream_next(void *stream, unsigned char **pixels, int *width, int *height, int *delay, const unsigned char *two_back);
@@ -269,7 +269,7 @@ end
 ---@param target number # at most `side`
 ---@param into ffi.cdata* # uint8_t*, target * target * channels bytes
 function native.square(from, width, channels, side, target, into)
-	lib.image_square(from, width, channels, side, target, into)
+	if lib.image_square(from, width, channels, side, target, into) == 0 then error("not enough memory to scale the image") end
 end
 
 --- Encodes pixels into one of the formats stb_image_write knows.

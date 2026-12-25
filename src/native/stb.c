@@ -569,18 +569,31 @@ void image_stream_close(void* handle)
 
 /* The square of side pixels which starts at from, scaled down to target pixels: each
  * is the average of up to 7 x 7 pixels spread over what it covers. */
-void image_square(const unsigned char* from, int width, int channels, int side, int target, unsigned char* into)
+int image_square(const unsigned char* from, int width, int channels, int side, int target, unsigned char* into)
 {
 	size_t stride = (size_t)width * channels;
+	// Where each column starts: the same in every row, and a division is the slowest thing in here.
+	int* starts = malloc(((size_t)target + 1) * sizeof(int));
+
+	if (starts == NULL) return 0;
+	for (long long x = 0; x <= target; x++) starts[x] = (int)(x * side / target);
 
 	for (long long y = 0; y < target; y++) {
 		int y0 = (int)(y * side / target);
 		int y1 = (int)((y + 1) * side / target);
 		int stepY = (y1 - y0) / 4 > 1 ? (y1 - y0) / 4 : 1;
 
-		for (long long x = 0; x < target; x++) {
-			int x0 = (int)(x * side / target);
-			int x1 = (int)((x + 1) * side / target);
+		for (int x = 0; x < target; x++) {
+			int x0 = starts[x];
+			int x1 = starts[x + 1];
+
+			// One pixel is its own average. That is most of them, unless a picture gets much smaller.
+			if (y1 - y0 == 1 && x1 - x0 == 1) {
+				const unsigned char* pixel = from + stride * y0 + (size_t)x0 * channels;
+				for (int channel = 0; channel < channels; channel++) *into++ = pixel[channel];
+				continue;
+			}
+
 			int stepX = (x1 - x0) / 4 > 1 ? (x1 - x0) / 4 : 1;
 			unsigned int sums[4] = { 0, 0, 0, 0 };
 			unsigned int count = 0;
@@ -601,4 +614,7 @@ void image_square(const unsigned char* from, int width, int channels, int side, 
 			}
 		}
 	}
+
+	free(starts);
+	return 1;
 }
