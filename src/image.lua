@@ -303,6 +303,25 @@ function Image:convert(channels)
 		pixels.convert(buffer, self.width * self.height, self.channels, channels))
 end
 
+--- The middle of this image as a square, scaled down to `side` pixels when it is larger: a cover
+--- or an avatar, without distorting it.
+---@param side number
+---@return image.Image
+function Image:square(side)
+	assert(side >= 1, "A square needs a side")
+	local buffer = self.pixels
+	if buffer == nil then error("image has no pixels: it was closed", 2) end
+
+	local width, height, channels = self.width, self.height, self.channels
+	local whole = math.min(width, height)
+	local target = math.min(math.floor(side), whole)
+	local first = math.floor((height - whole) / 2) * width + math.floor((width - whole) / 2)
+	local result = Image.new(target, target, channels)
+	native.square(ffi.cast("const uint8_t *", buffer) + first * channels, width, channels, whole, target, result.pixels)
+
+	return result
+end
+
 --- A copy of this image, pixels and all.
 ---@return image.Image
 function Image:copy()

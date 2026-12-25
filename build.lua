@@ -57,6 +57,7 @@ local EXPORTED = {
 	"image_pixels",
 	"image_probe_memory",
 	"image_reason",
+	"image_square",
 	"image_stream_close",
 	"image_stream_next",
 	"image_stream_open",

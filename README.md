@@ -79,6 +79,7 @@ canvas:fill(0, 0, 0, 255)
 
 canvas:flip()      -- for a texture that is read bottom row first
 canvas:convert(3)  -- a copy, without the alpha
+canvas:square(256) -- the middle of it, at most 256 by 256
 canvas:close()     -- releases the pixels early, and leaves the image empty
 canvas.pixels      -- uint8_t*, width * height * channels bytes
 ```

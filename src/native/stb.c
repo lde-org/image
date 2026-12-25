@@ -566,3 +566,39 @@ void image_stream_close(void* handle)
 
 	free(stream);
 }
+
+/* The square of side pixels which starts at from, scaled down to target pixels: each
+ * is the average of up to 7 x 7 pixels spread over what it covers. */
+void image_square(const unsigned char* from, int width, int channels, int side, int target, unsigned char* into)
+{
+	size_t stride = (size_t)width * channels;
+
+	for (long long y = 0; y < target; y++) {
+		int y0 = (int)(y * side / target);
+		int y1 = (int)((y + 1) * side / target);
+		int stepY = (y1 - y0) / 4 > 1 ? (y1 - y0) / 4 : 1;
+
+		for (long long x = 0; x < target; x++) {
+			int x0 = (int)(x * side / target);
+			int x1 = (int)((x + 1) * side / target);
+			int stepX = (x1 - x0) / 4 > 1 ? (x1 - x0) / 4 : 1;
+			unsigned int sums[4] = { 0, 0, 0, 0 };
+			unsigned int count = 0;
+
+			for (int sy = y0; sy < y1; sy += stepY) {
+				const unsigned char* row = from + stride * sy;
+
+				for (int sx = x0; sx < x1; sx += stepX) {
+					for (int channel = 0; channel < channels; channel++) {
+						sums[channel] += row[sx * channels + channel];
+					}
+					count++;
+				}
+			}
+
+			for (int channel = 0; channel < channels; channel++) {
+				*into++ = (unsigned char)((sums[channel] * 2 + count) / (count * 2));
+			}
+		}
+	}
+}

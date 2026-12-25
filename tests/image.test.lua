@@ -445,3 +445,30 @@ test.it("refuses an image with no room in it", function()
 		image.new(4, 4, 5)
 	end)
 end)
+
+test.it("cuts the middle square out", function()
+	local wide = image.new(6, 3, 3)
+	for y = 0, 2 do
+		for x = 0, 5 do wide:setPixel(x, y, x * 10, y * 10, 7, 255) end
+	end
+
+	local square = wide:square(100)
+	test.equal(square.width, 3)
+	test.equal(square.height, 3)
+	test.equal(square.channels, 3)
+	test.equal(pixel(square, 0, 0), "10,0,7,255")
+	test.equal(pixel(square, 2, 2), "30,20,7,255")
+end)
+
+test.it("averages what a smaller square's pixels cover", function()
+	local source = image.new(4, 4, 4)
+	for y = 0, 3 do
+		for x = 0, 3 do source:setPixel(x, y, x * 10, y * 10, 1, 255) end
+	end
+
+	local square = source:square(2)
+	test.equal(square.width, 2)
+	test.equal(pixel(square, 0, 0), "5,5,1,255")
+	test.equal(pixel(square, 1, 0), "25,5,1,255")
+	test.equal(pixel(square, 1, 1), "25,25,1,255")
+end)

@@ -73,6 +73,7 @@ ffi.cdef([[
 
 	int image_encode(const unsigned char *pixels, const image_encode_options *options, unsigned char **out, unsigned long long *size);
 	void image_bytes_free(unsigned char *bytes);
+	void image_square(const unsigned char *from, int width, int channels, int side, int target, unsigned char *into);
 
 	void *image_stream_open(const unsigned char *data, size_t size);
 	int image_stream_next(void *stream, unsigned char **pixels, int *width, int *height, int *delay, const unsigned char *two_back);
@@ -258,6 +259,17 @@ end
 ---@return number
 function native.frameDelay(handle, frame)
 	return lib.image_frame_delay(handle, frame)
+end
+
+--- Scales a square of pixels down.
+---@param from ffi.cdata* # uint8_t*, the square's first pixel
+---@param width number # of the image the square is in
+---@param channels number
+---@param side number
+---@param target number # at most `side`
+---@param into ffi.cdata* # uint8_t*, target * target * channels bytes
+function native.square(from, width, channels, side, target, into)
+	lib.image_square(from, width, channels, side, target, into)
 end
 
 --- Encodes pixels into one of the formats stb_image_write knows.
