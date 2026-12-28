@@ -6,45 +6,6 @@
 -- what frees them when an image is dropped without being closed.
 local ffi = require("ffi")
 
---- The directory a file was loaded from, from the name the runtime knows it by.
----@param source string
-local function directory(source)
-	-- A source name is prefixed with "@" when it names a file on disk.
-	local path = string.sub(source, 1, 1) == "@" and string.sub(source, 2) or source
-
-	for index = #path, 1, -1 do
-		local byte = string.byte(path, index)
-
-		if byte == 0x2F or byte == 0x5C then -- "/" or "\"
-			return string.sub(path, 1, index)
-		end
-	end
-
-	return ""
-end
-
-local here = directory(debug.getinfo(1, "S").source)
-local libraryName = jit.os == "Windows" and "stb.dll" or "stb.so"
-local libraryPath = here .. libraryName
-
---- The built library: beside this file in a project, or in the `.lde-native`
---- directory a compiled executable extracts it into. A bundled chunk has no
---- directory of its own (`@image.native`), so what it was loaded from is not
---- where the library is; the cpath is.
----@return string
-local function findLibrary()
-	-- LuaJIT is 5.1, but it carries the 5.2 searchpath helper.
-	local searchpath = package.searchpath
-	if searchpath then
-		local found = searchpath("image/stb", package.cpath)
-		if found then
-			return found
-		end
-	end
-
-	return libraryPath
-end
-
 ffi.cdef([[
 	const char *image_reason(void);
 
@@ -81,7 +42,8 @@ ffi.cdef([[
 	void image_stream_close(void *stream);
 ]])
 
-local lib = ffi.load(findLibrary())
+-- A file on package.cpath, like any module, and a part of the program once that is compiled.
+local lib = ffi.load(package.searchpath("image.stb", package.cpath) or "image.stb")
 
 ---@alias image.native.Handle ffi.cdata*
 
